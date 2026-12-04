@@ -23,6 +23,7 @@ import { useProductImages } from '@/hooks/product/use-product-images';
 import { useSelectedVariations } from '@/hooks/product/use-selected-variations';
 import { useCurrentVariant } from '@/hooks/product/use-current-variant';
 import { useScapiFetcher } from '@/hooks/use-scapi-fetcher';
+import { useContextDegraded } from '@/hooks/use-context-degraded';
 // @sfdc-extension-block-start SFDC_EXT_BOPIS
 import { useStoreLocator } from '@/extensions/store-locator/providers/store-locator';
 import { usePickupInventory } from '@/extensions/bopis/context/pickup-inventory';
@@ -96,6 +97,8 @@ export default function ProductView({ product }: ProductViewProps): ReactElement
     // @sfdc-extension-block-start SFDC_EXT_BOPIS
     const inventoryIds = selectedStoreInfo?.inventoryId ? [selectedStoreInfo.inventoryId] : undefined;
     // @sfdc-extension-block-end SFDC_EXT_BOPIS
+    // Skip per-SKU availability reads while store context is degraded; they would be refused server-side anyway.
+    const contextDegraded = useContextDegraded(product);
     const variantFetcher = useScapiFetcher('shopperProducts', 'getProduct', {
         params: {
             path: { id: selectedVariantId ?? '' },
@@ -118,11 +121,13 @@ export default function ProductView({ product }: ProductViewProps): ReactElement
     // @sfdc-extension-block-end SFDC_EXT_BOPIS
     const hasSelectedVariantInventory = variantData.value?.id === selectedVariantId;
     // Pending only once a variant is selected; with nothing selected there is no inventory to wait for.
-    const isVariantInventoryLoading = hasVariantSelection && selectedVariantId != null && !hasSelectedVariantInventory;
+    const isVariantInventoryLoading =
+        !contextDegraded && hasVariantSelection && selectedVariantId != null && !hasSelectedVariantInventory;
     const isVariantInventoryLoadError = Boolean(variantFetcher.errors);
 
     useEffect(() => {
         if (
+            !contextDegraded &&
             selectedVariantId &&
             // @sfdc-extension-line SFDC_EXT_BOPIS
             !(streamed.active && streamed.isInitialSelection && (streamed.status === 'pending' || streamed.product)) &&
@@ -134,6 +139,7 @@ export default function ProductView({ product }: ProductViewProps): ReactElement
             void variantFetcher.load();
         }
     }, [
+        contextDegraded,
         isVariantInventoryLoading,
         selectedVariantId,
         variantFetcher,
