@@ -1561,6 +1561,12 @@
             "shopAll": "Shop all",
             "loadFailed": "Unable to load featured products."
         },
+        "promotedBrand": {
+            "promoted": "Promoted",
+            "viewAll": "View all",
+            "shelfLabel": "{{brand}} products",
+            "loadingLabel": "Loading promoted brand"
+        },
         "categoryGrid": {
             "title": "Style for Real Life",
             "description": "At Footwear Next, we believe footwear should move with you. Our collections are built for fit confidence, versatility, and everyday performance.",

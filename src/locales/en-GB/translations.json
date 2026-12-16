@@ -1619,6 +1619,12 @@
                 "ctaAriaLabel": "Shop casual shoes"
             }
         },
+        "promotedBrand": {
+            "promoted": "Promoted",
+            "shelfLabel": "{{brand}} products",
+            "viewAll": "View all",
+            "loadingLabel": "Loading promoted brand"
+        },
         "activityDiscovery": {
             "title": "Everyone's got a pair.",
             "subtitle": "Find the shoes built for how you move.",
