@@ -1,7 +1,7 @@
 import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
+import { readFileSync, readdirSync } from "node:fs";
 import { parse } from "@babel/parser";
 import traverseModule from "@babel/traverse";
-import { readFileSync, readdirSync } from "node:fs";
 
 //#region src/graphql/analyze-calls.ts
 /** Exported names of the generated module that act as the inline placeholder. */
