@@ -316,8 +316,6 @@ const renderComponent = (loaderDataOverrides?: Partial<HomePageData>) => {
         searchResult: Promise.resolve(mockSearchResult),
         categories: Promise.resolve(mockCategories),
         rootCategoryId: 'root',
-        pageUrl: 'http://localhost/',
-        ogImageUrl: 'http://localhost/__ASSET_MOCK__',
     };
     const data = { ...defaultData, ...loaderDataOverrides };
     return render(<HomePage loaderData={data} />, { wrapper: HomePageProviders });

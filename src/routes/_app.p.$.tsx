@@ -13,9 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { useMemo, Suspense, Fragment } from 'react';
-import { Await, useRouteLoaderData } from 'react-router';
-import type { loader as rootLoader } from '@/root';
+import { useMemo, Fragment } from 'react';
 import { shouldRevalidate as shouldRevalidateProduct } from '@/lib/revalidation/routes/product';
 import type { Route } from './+types/_app.p.$';
 import { AuthTokenInvalidError, type ShopperProducts } from '@/scapi';
@@ -47,10 +45,10 @@ import { ProductProvider } from '@/providers/product-context';
 import { PageType } from '@/lib/decorators/page-type';
 import { RegionDefinition } from '@/lib/decorators/region-definition';
 import { fetchPageWithComponentData } from '@/lib/page-designer/page-loader.server';
-import { JsonLd } from '@/components/json-ld';
-import { SeoMeta } from '@/components/seo-meta';
 import { resolveSeoDescription } from '@/utils/seo-description.server';
-import { generateProductSchema } from '@/utils/product-schema';
+import { getDeferredPageIdentity, loadPageSeo } from '@/lib/seo/page-meta-tags.server';
+import { buildPageSeoMeta, type PageSeoData } from '@/lib/seo/page-meta-tags';
+import { resolveProductPageSchema } from '@/lib/seo/product-page-schema.server';
 import { buildSeoPageUrl } from '@/lib/seo/page-url.server';
 import { getCanonicalProductRedirect, redirectToCanonicalPath } from '@/lib/seo/canonical-redirect.server';
 import { getLogger } from '@/lib/logger.server';
@@ -127,7 +125,7 @@ export type ProductPageData = {
     pageUrl: string;
     /** Plain-text meta description, resolved in the loader so the HTML parser stays server-side. */
     seoDescription?: string;
-    productSchema: Promise<ReturnType<typeof generateProductSchema> | null>;
+    pageSeo?: PageSeoData;
     /** "Also in this activity" rail: other products under the same activity category. */
     activityMatchedRecommendations: Promise<Recommendation>;
     /** "Similar performance" rail: activity-scoped products sharing a performance-spec attribute. */
@@ -155,7 +153,7 @@ export type ProductPageData = {
  * `Response(message, { status: 404 })` so React Router renders the 404 page with
  * the proper HTTP status (essential for SEO).
  *
- * @returns Object containing the resolved product, page data, and schema promises
+ * @returns Object containing the resolved product, page data, and resolved head metadata
  */
 export async function loader(args: Route.LoaderArgs): Promise<ProductPageData> {
     const { request, context } = args;
@@ -264,25 +262,6 @@ export async function loader(args: Route.LoaderArgs): Promise<ProductPageData> {
 
     const pageUrl = buildSeoPageUrl(context, requestUrl);
 
-    // Generate product schema in loader (server-side) for SEO.
-    // Wrapped in a Promise so it can be rendered through Suspense without blocking
-    // the loader response. The inner try/catch logs synchronous schema-generation failures
-    // (this is local computation, not a SCAPI call — `fetchProductById` already logs SCAPI
-    // errors at the API layer) so we keep visibility on rare malformed-input bugs.
-    // Render-time failures degrade silently via the route-level <Await errorElement={null}>.
-    const productSchemaPromise: Promise<ReturnType<typeof generateProductSchema> | null> = Promise.resolve().then(
-        () => {
-            try {
-                // Reuse the canonical page URL so structured data points at the same
-                // preferred URL as the canonical <link> and og:url.
-                return generateProductSchema(product, pageUrl);
-            } catch (error) {
-                logger.error('Error generating product schema in loader', { error });
-                return null;
-            }
-        }
-    );
-
     // Category context for Page Designer PDP content, sourced from the primary_category
     // expansion (falls back to the flat primaryCategoryId when the expansion is absent).
     const primaryCategoryId = product.primaryCategory?.id ?? product.primaryCategoryId;
@@ -291,6 +270,32 @@ export async function loader(args: Route.LoaderArgs): Promise<ProductPageData> {
         productId: productLookupId,
         ...(primaryCategoryId ? { categoryId: primaryCategoryId } : {}),
     });
+    const { t } = getTranslation(context);
+    const seoDescription = resolveSeoDescription([
+        product.pageDescription,
+        product.shortDescription,
+        t('common:seoDescriptionFallback', {
+            name: product.name || product.id,
+            siteName: t('common:defaultSiteName'),
+        }),
+    ]);
+
+    const pageSeoPromise = loadPageSeo(context, {
+        page: getDeferredPageIdentity(page),
+        legacyTags: product.pageMetaTags,
+        defaults: {
+            title: product.name,
+            description: seoDescription,
+            openGraph: {
+                type: 'product',
+                url: pageUrl,
+                image:
+                    product.imageGroups?.find((group) => group.viewType === 'large')?.images?.[0]?.link ??
+                    product.imageGroups?.[0]?.images?.[0]?.link,
+            },
+        },
+    });
+    void pageSeoPromise.catch(() => undefined);
 
     // @sfdc-extension-block-start SFDC_EXT_RATINGS_REVIEWS
     // Await the summary started earlier (ran in parallel with fetchProductById).
@@ -305,23 +310,15 @@ export async function loader(args: Route.LoaderArgs): Promise<ProductPageData> {
 
     // Catalog copy can contain authored HTML (`shortDescription` is markup), so resolve the meta
     // description to plain text here, falling back to generated copy when the product has none.
-    const { t } = getTranslation(context);
-    const seoDescription = resolveSeoDescription([
-        product.pageDescription,
-        product.shortDescription,
-        t('common:seoDescriptionFallback', {
-            name: product.name || product.id,
-            siteName: t('common:defaultSiteName'),
-        }),
-    ]);
 
+    const pageSeo = resolveProductPageSchema(context, await pageSeoPromise, product, pageUrl);
     return {
+        pageSeo,
         product,
         page,
         pageKey: productId,
         pageUrl,
         seoDescription,
-        productSchema: productSchemaPromise,
         // @sfdc-extension-line SFDC_EXT_BOPIS
         pickupInventory,
         activityMatchedRecommendations: candidatePool.then((hits) => deriveActivityMatched(hits, product)),
@@ -362,8 +359,6 @@ export const shouldRevalidate = shouldRevalidateProduct;
 
 function ProductContent({
     product,
-    url,
-    seoDescription,
     // @sfdc-extension-block-start SFDC_EXT_RATINGS_REVIEWS
     reviewsSummary,
     reviewsList,
@@ -375,8 +370,6 @@ function ProductContent({
     // @sfdc-extension-block-end SFDC_EXT_PRODUCT_CONTENT
 }: {
     product: ShopperProducts.schemas['Product'];
-    url: string;
-    seoDescription?: string;
     // @sfdc-extension-block-start SFDC_EXT_RATINGS_REVIEWS
     reviewsSummary: ReviewsSummaryData;
     reviewsList: Promise<ReviewsData>;
@@ -388,10 +381,6 @@ function ProductContent({
     // @sfdc-extension-block-end SFDC_EXT_PRODUCT_CONTENT
 }) {
     useProductViewTracking(product);
-
-    const primaryImage =
-        product.imageGroups?.find((g) => g.viewType === 'large')?.images?.[0]?.link ??
-        product.imageGroups?.[0]?.images?.[0]?.link;
 
     const isProductASet = isProductSet(product);
     const isProductABundle = isProductBundle(product);
@@ -412,15 +401,6 @@ function ProductContent({
                 <ProductReviewsProvider summary={reviewsSummary} reviewsListPromise={reviewsList}>
                     <WriteReviewFormProvider writeReviewFormPromise={writeReviewForm}>
                         {/* @sfdc-extension-block-end SFDC_EXT_RATINGS_REVIEWS */}
-                        <SeoMeta
-                            title={product.name}
-                            description={seoDescription}
-                            openGraph={{
-                                type: 'product',
-                                url,
-                                image: primaryImage,
-                            }}
-                        />
                         <div className="space-y-8">
                             {isProductASet || isProductABundle ? (
                                 <>
@@ -472,8 +452,6 @@ function ProductDetailView({ loaderData }: { loaderData: ProductPageData }) {
                 {/* Main Product Content — product is resolved synchronously by the loader */}
                 <ProductContent
                     product={loaderData.product}
-                    url={loaderData.pageUrl}
-                    seoDescription={loaderData.seoDescription}
                     // @sfdc-extension-block-start SFDC_EXT_RATINGS_REVIEWS
                     reviewsSummary={loaderData.reviewsSummary}
                     reviewsList={loaderData.reviewsList}
@@ -552,30 +530,19 @@ function ProductDetailView({ loaderData }: { loaderData: ProductPageData }) {
 /**
  * Product page component that displays a product with its details and category breadcrumbs.
  * The page key ensures React only remounts when navigating to a different product, not variants.
- * @returns JSX element representing the product page with Suspense boundary
+ * @returns JSX element representing the product page
  */
 export default function ProductPage({ loaderData }: { loaderData: ProductPageData }) {
     // Use pageKey from loaderData to force remount only when productId changes
     // This prevents showing skeleton when switching variants (pid parameter)
     const pageKey = loaderData.pageKey;
 
-    const rootData = useRouteLoaderData<typeof rootLoader>('root');
-    const nonce = rootData?.nonce ?? undefined;
-
     return (
         <Fragment key={pageKey}>
             <ProductDetailView loaderData={loaderData} />
-
-            {/* Product JSON-LD Schema for SEO - render after page content so it appears at end of body flow.
-                JSON-LD is non-critical: errorElement renders nothing so a schema-generation failure
-                silently degrades to no <script> tag. */}
-            <Suspense fallback={null}>
-                <Await resolve={loaderData.productSchema} errorElement={null}>
-                    {(productSchema) =>
-                        productSchema ? <JsonLd data={productSchema} id="product-schema" nonce={nonce} /> : null
-                    }
-                </Await>
-            </Suspense>
         </Fragment>
     );
 }
+
+export const meta: Route.MetaFunction = ({ matches, loaderData, error }) =>
+    buildPageSeoMeta(matches, loaderData?.pageSeo, error);

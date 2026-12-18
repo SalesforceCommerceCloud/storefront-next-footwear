@@ -214,7 +214,7 @@ describe('Footwear AboutUs overlay', () => {
         ]);
     });
 
-    test('starts loading the About Us Page Designer page without delaying static content', () => {
+    test('resolves SEO while retaining the Page Designer promise for rendering', async () => {
         const args = {
             request: new Request('http://localhost/about-us'),
             url: new URL('http://localhost/about-us'),
@@ -223,10 +223,10 @@ describe('Footwear AboutUs overlay', () => {
             pattern: '/about-us',
         } as Route.LoaderArgs;
 
-        const result = loader(args);
+        const result = await loader(args);
 
         expect(vi.mocked(fetchPageWithComponentData)).toHaveBeenCalledWith(args, { pageId: 'aboutus' });
         expect(result.page).toBe(vi.mocked(fetchPageWithComponentData).mock.results[0]?.value);
-        expect(result.pageUrl).toBe('http://localhost/about-us');
+        expect(result.pageUrl).toBe('http://localhost:3000/about-us');
     });
 });
