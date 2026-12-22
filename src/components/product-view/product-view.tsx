@@ -23,14 +23,19 @@ import { useProductImages } from '@/hooks/product/use-product-images';
 import { useSelectedVariations } from '@/hooks/product/use-selected-variations';
 import { useCurrentVariant } from '@/hooks/product/use-current-variant';
 import { useScapiFetcher } from '@/hooks/use-scapi-fetcher';
+import { useContextDegraded } from '@/hooks/use-context-degraded';
 // @sfdc-extension-block-start SFDC_EXT_BOPIS
 import { useStoreLocator } from '@/extensions/store-locator/providers/store-locator';
+import { usePickupInventory } from '@/extensions/bopis/context/pickup-inventory';
 // @sfdc-extension-block-end SFDC_EXT_BOPIS
 import { isProductSet, isProductBundle } from '@/lib/product/product-utils';
 import { usesInlineAddToCartQuantity } from '@/lib/product/add-to-cart-quantity-mode';
 import CollapsibleHtmlSection from '@/components/collapsible-section/collapsible-html-section';
 import { useTranslation } from 'react-i18next';
+import { useRouteLoaderData } from 'react-router';
 import { UITarget } from '@/targets/ui-target';
+import EmbeddedAgentWidget, { isEmbeddedAgentConfigured, parsePdpQuestions } from '@/components/embedded-agent';
+import type { loader as rootLoader } from '@/root';
 
 interface ProductViewProps {
     product: ShopperProducts.schemas['Product'];
@@ -83,10 +88,17 @@ export default function ProductView({ product }: ProductViewProps): ReactElement
     }, [urlVariationValues, selectedColorway]);
     const selectedVariant = useCurrentVariant({ product, selectionsOverride: variationValues });
     const selectedVariantId = selectedVariant?.productId;
+    const initialSku = useRef({ product, id: selectedVariantId, changed: false });
+    if (initialSku.current.product !== product) initialSku.current = { product, id: selectedVariantId, changed: false };
+    if (initialSku.current.id !== selectedVariantId) initialSku.current.changed = true;
+    // @sfdc-extension-line SFDC_EXT_BOPIS
+    const streamed = usePickupInventory(selectedVariantId ?? product.id);
     const hasVariantSelection = product.type?.master === true && (product.variants?.length ?? 0) > 0;
     // @sfdc-extension-block-start SFDC_EXT_BOPIS
     const inventoryIds = selectedStoreInfo?.inventoryId ? [selectedStoreInfo.inventoryId] : undefined;
     // @sfdc-extension-block-end SFDC_EXT_BOPIS
+    // Skip per-SKU availability reads while store context is degraded; they would be refused server-side anyway.
+    const contextDegraded = useContextDegraded(product);
     const variantFetcher = useScapiFetcher('shopperProducts', 'getProduct', {
         params: {
             path: { id: selectedVariantId ?? '' },
@@ -98,13 +110,27 @@ export default function ProductView({ product }: ProductViewProps): ReactElement
             },
         },
     });
-    const hasSelectedVariantInventory = variantFetcher.success && variantFetcher.data?.id === selectedVariantId;
-    const isVariantInventoryLoading = hasVariantSelection && !hasSelectedVariantInventory;
+    const variantData = { value: variantFetcher.success ? variantFetcher.data : undefined };
+    const initialSkuInventory = (selectedVariant as { inventory?: ShopperProducts.schemas['Inventory'] } | undefined)
+        ?.inventory;
+    if (!variantData.value && !initialSku.current.changed && selectedVariantId && initialSkuInventory)
+        variantData.value = { id: selectedVariantId, inventory: initialSkuInventory };
+    // @sfdc-extension-block-start SFDC_EXT_BOPIS
+    if (!(variantFetcher.success && variantFetcher.data?.id === selectedVariantId) && streamed.product)
+        variantData.value = { ...product, ...streamed.product };
+    // @sfdc-extension-block-end SFDC_EXT_BOPIS
+    const hasSelectedVariantInventory = variantData.value?.id === selectedVariantId;
+    // Pending only once a variant is selected; with nothing selected there is no inventory to wait for.
+    const isVariantInventoryLoading =
+        !contextDegraded && hasVariantSelection && selectedVariantId != null && !hasSelectedVariantInventory;
     const isVariantInventoryLoadError = Boolean(variantFetcher.errors);
 
     useEffect(() => {
         if (
+            !contextDegraded &&
             selectedVariantId &&
+            // @sfdc-extension-line SFDC_EXT_BOPIS
+            !(streamed.active && streamed.isInitialSelection && (streamed.status === 'pending' || streamed.product)) &&
             isVariantInventoryLoading &&
             variantFetcher.state === 'idle' &&
             !variantFetcher.errors &&
@@ -112,19 +138,32 @@ export default function ProductView({ product }: ProductViewProps): ReactElement
         ) {
             void variantFetcher.load();
         }
-    }, [isVariantInventoryLoading, selectedVariantId, variantFetcher]);
+    }, [
+        contextDegraded,
+        isVariantInventoryLoading,
+        selectedVariantId,
+        variantFetcher,
+        // @sfdc-extension-line SFDC_EXT_BOPIS
+        streamed.active,
+        // @sfdc-extension-line SFDC_EXT_BOPIS
+        streamed.isInitialSelection,
+        // @sfdc-extension-line SFDC_EXT_BOPIS
+        streamed.status,
+        // @sfdc-extension-line SFDC_EXT_BOPIS
+        streamed.product,
+    ]);
 
     const currentVariant = useMemo(() => {
         if (!selectedVariant) return undefined;
-        if (!hasSelectedVariantInventory || !variantFetcher.data) return selectedVariant;
+        if (!hasSelectedVariantInventory || !variantData.value) return selectedVariant;
 
         // This overlay fetches the selected SKU's authoritative availability itself, so a 200 that
         // omits the site inventory or the requested store means "no record for this SKU there" --
         // not "borrow the master product's numbers". Stamp explicit unavailable records for the
         // gaps so getEffectiveInventory / isSiteOutOfStock can't fall back to the master and wrongly
         // re-enable delivery, pickup, or Add to Cart for a SKU that has no inventory at all.
-        const fetchedInventory = variantFetcher.data.inventory;
-        const fetchedInventories = variantFetcher.data.inventories ?? [];
+        const fetchedInventory = variantData.value.inventory;
+        const fetchedInventories = variantData.value.inventories ?? [];
 
         const siteInventory: ShopperProducts.schemas['Inventory'] = fetchedInventory ?? {
             id: UNAVAILABLE_INVENTORY_ID,
@@ -152,7 +191,7 @@ export default function ProductView({ product }: ProductViewProps): ReactElement
     }, [
         selectedVariant,
         hasSelectedVariantInventory,
-        variantFetcher.data,
+        variantData.value,
         // @sfdc-extension-block-start SFDC_EXT_BOPIS
         selectedStoreInfo?.inventoryId,
         // @sfdc-extension-block-end SFDC_EXT_BOPIS
@@ -192,6 +231,9 @@ export default function ProductView({ product }: ProductViewProps): ReactElement
         selectedAttributes: selectedColorway ? undefined : variationValues,
     });
     const { t } = useTranslation('product');
+    const rootData = useRouteLoaderData<typeof rootLoader>('root');
+    const embeddedAgent = rootData?.appConfig?.commerce?.embeddedAgent;
+    const pdpQuestions = parsePdpQuestions((product as unknown as { c_pdpQuestions?: unknown }).c_pdpQuestions);
 
     return (
         <ProductViewProvider
@@ -244,6 +286,15 @@ export default function ProductView({ product }: ProductViewProps): ReactElement
                         product={product}
                         showInlineCartQuantity={!isProductASet && !isProductABundle && usesInlineAddToCartQuantity()}
                     />
+                    {isEmbeddedAgentConfigured(embeddedAgent) && !isProductASet && !isProductABundle && (
+                        <div className="mt-6">
+                            <EmbeddedAgentWidget
+                                config={embeddedAgent}
+                                pdpQuestions={pdpQuestions}
+                                productName={product.name}
+                            />
+                        </div>
+                    )}
                     <UITarget targetId="sfcc.pdp.returnsWarranty" />
                     <UITarget targetId="sfcc.pdp.collapsibles" />
                 </div>

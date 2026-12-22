@@ -288,21 +288,6 @@ exports[`ProductMerchandisingGrid stories snapshot > Playground story renders an
               Current price: £63.99
             </span>
              
-            <span
-              aria-hidden="true"
-              class="font-medium text-left text-muted-foreground text-sm leading-none line-through"
-            >
-              £67.99
-            </span>
-            <span
-              aria-atomic="true"
-              aria-live="polite"
-              class="sr-only"
-            >
-              Featured product 1
-               
-              List price: £67.99
-            </span>
           </div>
         </div>
       </div>
@@ -430,15 +415,15 @@ exports[`ProductMerchandisingGrid stories snapshot > Playground story renders an
             class="product-tile-swatches-skeleton flex items-center flex-wrap gap-1 mb-2 relative z-20"
           >
             <div
-              class="bg-accent animate-pulse rounded-ui h-4 w-4 rounded-full"
+              class="bg-skeleton animate-pulse rounded-ui h-4 w-4 rounded-full"
               data-slot="skeleton"
             />
             <div
-              class="bg-accent animate-pulse rounded-ui h-4 w-4 rounded-full"
+              class="bg-skeleton animate-pulse rounded-ui h-4 w-4 rounded-full"
               data-slot="skeleton"
             />
             <div
-              class="bg-accent animate-pulse rounded-ui h-4 w-4 rounded-full"
+              class="bg-skeleton animate-pulse rounded-ui h-4 w-4 rounded-full"
               data-slot="skeleton"
             />
           </div>
@@ -713,15 +698,15 @@ exports[`ProductMerchandisingGrid stories snapshot > Playground story renders an
             class="product-tile-swatches-skeleton flex items-center flex-wrap gap-1 mb-2 relative z-20"
           >
             <div
-              class="bg-accent animate-pulse rounded-ui h-4 w-4 rounded-full"
+              class="bg-skeleton animate-pulse rounded-ui h-4 w-4 rounded-full"
               data-slot="skeleton"
             />
             <div
-              class="bg-accent animate-pulse rounded-ui h-4 w-4 rounded-full"
+              class="bg-skeleton animate-pulse rounded-ui h-4 w-4 rounded-full"
               data-slot="skeleton"
             />
             <div
-              class="bg-accent animate-pulse rounded-ui h-4 w-4 rounded-full"
+              class="bg-skeleton animate-pulse rounded-ui h-4 w-4 rounded-full"
               data-slot="skeleton"
             />
           </div>
@@ -1136,21 +1121,6 @@ exports[`ProductMerchandisingGrid stories snapshot > Playground story renders an
               Current price: £63.99
             </span>
              
-            <span
-              aria-hidden="true"
-              class="font-medium text-left text-muted-foreground text-sm leading-none line-through"
-            >
-              £67.99
-            </span>
-            <span
-              aria-atomic="true"
-              aria-live="polite"
-              class="sr-only"
-            >
-              Featured product 4
-               
-              List price: £67.99
-            </span>
           </div>
         </div>
       </div>
@@ -1278,15 +1248,15 @@ exports[`ProductMerchandisingGrid stories snapshot > Playground story renders an
             class="product-tile-swatches-skeleton flex items-center flex-wrap gap-1 mb-2 relative z-20"
           >
             <div
-              class="bg-accent animate-pulse rounded-ui h-4 w-4 rounded-full"
+              class="bg-skeleton animate-pulse rounded-ui h-4 w-4 rounded-full"
               data-slot="skeleton"
             />
             <div
-              class="bg-accent animate-pulse rounded-ui h-4 w-4 rounded-full"
+              class="bg-skeleton animate-pulse rounded-ui h-4 w-4 rounded-full"
               data-slot="skeleton"
             />
             <div
-              class="bg-accent animate-pulse rounded-ui h-4 w-4 rounded-full"
+              class="bg-skeleton animate-pulse rounded-ui h-4 w-4 rounded-full"
               data-slot="skeleton"
             />
           </div>
@@ -1561,15 +1531,15 @@ exports[`ProductMerchandisingGrid stories snapshot > Playground story renders an
             class="product-tile-swatches-skeleton flex items-center flex-wrap gap-1 mb-2 relative z-20"
           >
             <div
-              class="bg-accent animate-pulse rounded-ui h-4 w-4 rounded-full"
+              class="bg-skeleton animate-pulse rounded-ui h-4 w-4 rounded-full"
               data-slot="skeleton"
             />
             <div
-              class="bg-accent animate-pulse rounded-ui h-4 w-4 rounded-full"
+              class="bg-skeleton animate-pulse rounded-ui h-4 w-4 rounded-full"
               data-slot="skeleton"
             />
             <div
-              class="bg-accent animate-pulse rounded-ui h-4 w-4 rounded-full"
+              class="bg-skeleton animate-pulse rounded-ui h-4 w-4 rounded-full"
               data-slot="skeleton"
             />
           </div>
@@ -1984,21 +1954,6 @@ exports[`ProductMerchandisingGrid stories snapshot > Playground story renders an
               Current price: £63.99
             </span>
              
-            <span
-              aria-hidden="true"
-              class="font-medium text-left text-muted-foreground text-sm leading-none line-through"
-            >
-              £67.99
-            </span>
-            <span
-              aria-atomic="true"
-              aria-live="polite"
-              class="sr-only"
-            >
-              Featured product 7
-               
-              List price: £67.99
-            </span>
           </div>
         </div>
       </div>
@@ -2126,15 +2081,15 @@ exports[`ProductMerchandisingGrid stories snapshot > Playground story renders an
             class="product-tile-swatches-skeleton flex items-center flex-wrap gap-1 mb-2 relative z-20"
           >
             <div
-              class="bg-accent animate-pulse rounded-ui h-4 w-4 rounded-full"
+              class="bg-skeleton animate-pulse rounded-ui h-4 w-4 rounded-full"
               data-slot="skeleton"
             />
             <div
-              class="bg-accent animate-pulse rounded-ui h-4 w-4 rounded-full"
+              class="bg-skeleton animate-pulse rounded-ui h-4 w-4 rounded-full"
               data-slot="skeleton"
             />
             <div
-              class="bg-accent animate-pulse rounded-ui h-4 w-4 rounded-full"
+              class="bg-skeleton animate-pulse rounded-ui h-4 w-4 rounded-full"
               data-slot="skeleton"
             />
           </div>

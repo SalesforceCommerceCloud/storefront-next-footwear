@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+import { getSafeReturnUrl } from '@/lib/utils';
 
 /**
  * Footwear Next home route overlay.
@@ -47,14 +48,18 @@ import { fetchPageWithComponentData } from '@/lib/page-designer/page-loader.serv
 import { getLogger } from '@/lib/logger.server';
 
 import hero01 from '/images/hero-01.webp';
+import hero01Mobile from '/images/hero-01-mobile.webp';
 import hero02 from '/images/hero-02.webp';
 import hero03 from '/images/hero-03.webp';
 import hero04 from '/images/hero-04.webp';
 import HeroCarousel, { type HeroSlide } from '@/components/hero-carousel';
 import { ProductCarouselSkeleton } from '@/components/product-carousel';
 import { ProductCarouselWithData } from '@/components/product-carousel/carousel';
-import { SeoMeta } from '@/components/seo-meta';
-import { buildCanonicalUrl } from '@/utils/canonical-url';
+import { buildSeoPageUrl } from '@/lib/seo/page-url.server';
+import { getTranslation } from '@salesforce/storefront-next-runtime/i18n';
+import { loadPageSeo } from '@/lib/seo/page-meta-tags.server';
+import { buildPageSeoMeta, type PageSeoData } from '@/lib/seo/page-meta-tags';
+
 import { useTranslation } from 'react-i18next';
 import type { NormalizedApiError } from '@/lib/api/normalized-api-error';
 import { createCategoryUrlFromLegacyPath } from '@/route-paths';
@@ -105,8 +110,7 @@ export type HomePageData = {
     /** Children of `root` — the activity discovery rail (PopularCategories). */
     categories: Promise<ShopperProducts.schemas['Category'][]>;
     rootCategoryId: string;
-    pageUrl: string;
-    ogImageUrl: string;
+    pageSeo?: PageSeoData;
 };
 
 /**
@@ -131,12 +135,12 @@ export async function loader(args: Route.LoaderArgs): Promise<HomePageData> {
             prefix: config.url.prefix,
             params: { siteId: siteRef, localeId: localeRef },
         });
-        throw redirect(`${prefixedPath}/`);
+        throw redirect(getSafeReturnUrl(`${prefixedPath}/`));
     }
 
     const currency = (args.context.get(siteContext) as SiteContext).currency;
     const rootCategoryId = config.pages.navigation.rootCategoryId;
-    const pageUrl = buildCanonicalUrl(requestUrl.origin, requestUrl.pathname, requestUrl.search);
+    const pageUrl = buildSeoPageUrl(args.context, requestUrl);
 
     const page = fetchPageWithComponentData(args, {
         pageId: 'homepage',
@@ -155,15 +159,31 @@ export async function loader(args: Route.LoaderArgs): Promise<HomePageData> {
     // These requests remain deferred, but must be observed if the blocking page request rejects.
     void Promise.allSettled([searchResult, categories]);
 
+    const ogImageUrl = new URL(hero01, requestUrl.origin).href;
+    const { t } = getTranslation(args.context);
+    const pageSeo = await loadPageSeo(args.context, {
+        defaults: {
+            rawTitle: true,
+            title: t('home:meta.title', { defaultValue: 'NextGen PWA Kit Store' }),
+            description: t('home:meta.description', {
+                defaultValue: 'Welcome to our web store for high performers!',
+            }),
+            openGraph: { type: 'website', url: pageUrl, image: ogImageUrl },
+        },
+        target: { scope: 'home' },
+        page,
+    });
     return {
+        pageSeo,
         page: await page,
         searchResult,
         categories,
         rootCategoryId,
-        pageUrl,
-        ogImageUrl: new URL(hero01, requestUrl.origin).href,
     };
 }
+
+export const meta: Route.MetaFunction = ({ matches, loaderData, error }) =>
+    buildPageSeoMeta(matches, loaderData?.pageSeo, error);
 
 /**
  * Home page component that displays the home page content with granular Suspense boundaries.
@@ -184,6 +204,7 @@ export default function HomePage({ loaderData }: { loaderData: HomePageData }) {
             title: t('hero.slide1.title'),
             subtitle: t('hero.slide1.subtitle'),
             imageUrl: hero01,
+            mobileImageUrl: hero01Mobile,
             imageAlt: t('hero.slide1.imageAlt'),
             ctaText: t('hero.slide1.ctaText'),
             ctaLink: rootCategoryUrl,
@@ -228,18 +249,6 @@ export default function HomePage({ loaderData }: { loaderData: HomePageData }) {
     return (
         <div className="pb-16 -mt-8">
             <h1 className="sr-only">{t('meta.title', { defaultValue: 'NextGen PWA Kit Store' })}</h1>
-            <SeoMeta
-                rawTitle
-                title={t('meta.title', { defaultValue: 'NextGen PWA Kit Store' })}
-                description={t('meta.description', {
-                    defaultValue: 'Welcome to our web store for high performers!',
-                })}
-                openGraph={{
-                    type: 'website',
-                    url: loaderData.pageUrl,
-                    image: loaderData.ogImageUrl,
-                }}
-            />
 
             <Region page={loaderData.page} regionId="headerbanner" critical={true} />
 
