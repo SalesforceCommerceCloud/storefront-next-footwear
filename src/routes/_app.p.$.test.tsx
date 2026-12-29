@@ -21,6 +21,7 @@
  */
 
 import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { mockAltSiteObject } from '@/test-utils/config';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { use, StrictMode } from 'react';
 import type { ShopperProducts } from '@/scapi';
@@ -621,7 +622,11 @@ describe('Footwear product route loader fallback', () => {
         const context = {
             get: vi.fn((key) => {
                 if (key === siteContext) {
-                    return { currency: 'USD', site: { id: 'test-site' }, locale: { id: 'en-US' } };
+                    return {
+                        currency: 'USD',
+                        site: { ...mockAltSiteObject, id: 'test-site' },
+                        locale: { id: 'en-US', preferredCurrency: 'USD' },
+                    };
                 }
                 if (key === appConfigContext) {
                     return activeAppConfig;
@@ -662,7 +667,13 @@ describe('Footwear product route loader fallback', () => {
         const { siteContext } = await import('@salesforce/storefront-next-runtime/site-context');
         const context = {
             get: vi.fn((key) => {
-                if (key === siteContext) return { currency: 'USD', site: { id: 'test-site' }, locale: { id: 'en-US' } };
+                if (key === siteContext) {
+                    return {
+                        currency: 'USD',
+                        site: { ...mockAltSiteObject, id: 'test-site' },
+                        locale: { id: 'en-US', preferredCurrency: 'USD' },
+                    };
+                }
                 if (key === appConfigContext) return activeAppConfig;
                 return undefined;
             }),
