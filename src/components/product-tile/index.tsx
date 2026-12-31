@@ -309,6 +309,10 @@ export interface ProductTileProps extends ComponentProps<'div'> {
      * full-width). Backward-safe — omitting it keeps the overlay.
      */
     quickAddPlacement?: 'overlay' | 'inline' | 'corner';
+    /** Accepted for API compatibility with the canonical tile; has no effect */
+    openMiniCartOnAdd?: boolean;
+    /** Accepted for API compatibility with the canonical tile; has no effect */
+    quickAddFromHit?: boolean;
     /** Top-level navigation category name shown below swatches (e.g. "Men", "Women") */
     topCategoryName?: string;
     /** Accepted for API compatibility; has no effect */
@@ -358,6 +362,8 @@ const ProductTile = memo(
                 showPickupAvailable = false,
                 quickAddLabel,
                 quickAddPlacement = 'overlay',
+                openMiniCartOnAdd: _openMiniCartOnAdd,
+                quickAddFromHit: _quickAddFromHit,
                 topCategoryName,
                 showNavigationArrows: _showNavigationArrows,
                 // Page Designer styling props
